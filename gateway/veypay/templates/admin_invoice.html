@@ -1,0 +1,34 @@
+{% extends "admin_base.html" %}
+{% block title %}Invoice{% endblock %}
+{% block admin %}
+<h1>Invoice <span class="status {{ inv.status }}">{{ inv.status }}</span></h1>
+<table class="detail">
+<tr><th>Payment page</th><td><a href="{{ pay_url }}">{{ pay_url }}</a></td></tr>
+<tr><th>Amount</th><td>{{ inv.amount_atomic | vey }} VEY{% if inv.fiat_amount %} ({{ inv.fiat_amount }} {{ inv.fiat_currency }} at {{ inv.rate }}){% endif %}</td></tr>
+<tr><th>Received / confirmed</th><td>{{ inv.received_atomic | vey }} / {{ inv.confirmed_atomic | vey }} VEY</td></tr>
+<tr><th>Address</th><td><code>{{ inv.address }}</code> (subaddress {{ inv.address_index }})</td></tr>
+<tr><th>Description</th><td>{{ inv.description }}</td></tr>
+<tr><th>Reference</th><td>{{ inv.external_id }}</td></tr>
+<tr><th>Source</th><td>{{ inv.source }}</td></tr>
+<tr><th>Confirmations required</th><td>{{ inv.confirmations_required }}</td></tr>
+<tr><th>Created</th><td>{{ inv.created_at | ts }}</td></tr>
+<tr><th>Expires</th><td>{{ inv.expires_at | ts }}</td></tr>
+<tr><th>First seen</th><td>{{ inv.seen_at | ts }}</td></tr>
+<tr><th>Confirmed</th><td>{{ inv.confirmed_at | ts }}{% if inv.paid_after_expiry %} (paid after expiry){% endif %}</td></tr>
+<tr><th>Still watched</th><td>{{ 'no' if inv.finalized_at else 'yes' }}</td></tr>
+</table>
+<h2>Payments</h2>
+<table>
+<tr><th>Transaction</th><th>Amount (VEY)</th><th>Height</th><th>Confirmations</th><th>Counted</th></tr>
+{% for p in payments %}<tr><td><code>{{ p.txid }}</code></td><td>{{ p.amount_atomic | vey }}</td><td>{{ p.height or 'pool' }}</td><td>{{ p.confirmations }}</td><td>{{ 'yes' if p.countable else 'no' }}</td></tr>
+{% else %}<tr><td colspan="5">None.</td></tr>{% endfor %}
+</table>
+<h2>Webhook deliveries</h2>
+<table>
+<tr><th>Event</th><th>URL</th><th>Attempts</th><th>Result</th><th></th></tr>
+{% for d in deliveries %}<tr><td>{{ d.event }}</td><td>{{ d.url }}</td><td>{{ d.attempts }}</td>
+<td>{% if d.delivered_at %}delivered {{ d.delivered_at | ts }}{% elif d.next_attempt_at %}retry at {{ d.next_attempt_at | ts }} {{ d.last_error }}{% else %}gave up: {{ d.last_error }}{% endif %}</td>
+<td><form method="post" action="/admin/webhooks/{{ d.id }}/retry"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="invoice_id" value="{{ inv.id }}"><button type="submit">Send again</button></form></td></tr>
+{% else %}<tr><td colspan="5">None.</td></tr>{% endfor %}
+</table>
+{% endblock %}

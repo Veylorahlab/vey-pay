@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "veypay"
+version = "1.0.0.dev0"
+description = "Self-hosted payment gateway for Veylorah (VEY)"
+readme = "README.md"
+license = { text = "BSD-3-Clause" }
+authors = [{ name = "The Veylorah Project" }]
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "httpx>=0.27",
+    "jinja2>=3.1",
+    "segno>=1.6",
+    "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+veypay = "veypay.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["veypay*"]
+
+[tool.setuptools.package-data]
+veypay = ["templates/*.html", "static/*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = ["S101", "S608", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106", "S113"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

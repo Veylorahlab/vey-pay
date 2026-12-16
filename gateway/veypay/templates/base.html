@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}VEY Pay{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+{% block head %}{% endblock %}
+</head>
+<body>
+<main class="{% block main_class %}card{% endblock %}">
+{% block body %}{% endblock %}
+</main>
+<footer>{{ merchant }} &middot; payments by VEY Pay, self-hosted</footer>
+</body>
+</html>

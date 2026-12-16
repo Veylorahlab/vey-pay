@@ -1,0 +1,24 @@
+{% extends "admin_base.html" %}
+{% block title %}API keys{% endblock %}
+{% block admin %}
+<h1>API keys</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if created %}
+<div class="notice"><p><strong>Copy these now.</strong> The API key is not shown again.</p>
+<p>API key: <code>{{ created.api_key }}</code></p>
+<p>Webhook secret: <code>{{ created.webhook_secret }}</code></p></div>
+{% endif %}
+<table>
+<tr><th>Name</th><th>Key</th><th>Webhook URL</th><th>Created</th><th>Last used</th><th></th></tr>
+{% for r in rows %}<tr><td>{{ r.name }}</td><td><code>{{ r.prefix }}&hellip;</code></td><td>{{ r.webhook_url }}</td><td>{{ r.created_at | ts }}</td><td>{{ r.last_used_at | ts }}</td>
+<td>{% if r.revoked_at %}revoked{% else %}<form method="post" action="/admin/keys/{{ r.id }}/revoke"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Revoke</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6">No keys yet.</td></tr>{% endfor %}
+</table>
+<h2>New key</h2>
+<form method="post" action="/admin/keys">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label for="name">Name (for example the site that will use it)</label><input id="name" name="name" maxlength="60" required>
+<label for="webhook_url">Default webhook URL (optional; the WordPress plugins send their own)</label><input id="webhook_url" name="webhook_url" type="url">
+<button class="button" type="submit">Create key</button>
+</form>
+{% endblock %}
