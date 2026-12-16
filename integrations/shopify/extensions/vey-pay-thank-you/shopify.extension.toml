@@ -1,0 +1,24 @@
+api_version = "2025-10"
+
+[[extensions]]
+name = "VEY Pay thank-you link"
+handle = "vey-pay-thank-you"
+type = "ui_extension"
+
+  [[extensions.targeting]]
+  target = "purchase.thank-you.block.render"
+  module = "./src/ThankYou.jsx"
+
+  [extensions.capabilities]
+  network_access = false
+  api_access = false
+
+  [[extensions.settings.fields]]
+  key = "gateway_url"
+  type = "single_line_text_field"
+  name = "Gateway URL (https://pay.example.com)"
+
+  [[extensions.settings.fields]]
+  key = "payment_method"
+  type = "single_line_text_field"
+  name = "Name of your manual payment method"

@@ -1,0 +1,16 @@
+# Create the app in the Shopify Dev Dashboard, then fill in client_id and run
+# `shopify app deploy`. The gateway receives webhooks directly (see docs/shopify.md).
+name = "VEY Pay"
+client_id = ""
+application_url = "https://pay.example.com"
+embedded = false
+
+[access_scopes]
+scopes = "read_orders,write_orders"
+
+[webhooks]
+api_version = "2025-10"
+
+  [[webhooks.subscriptions]]
+  topics = ["orders/create"]
+  uri = "https://pay.example.com/integrations/shopify/webhooks"

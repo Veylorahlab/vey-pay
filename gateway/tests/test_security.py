@@ -64,3 +64,16 @@ def test_rate_limiter_window():
     assert not limiter.allow("b", "ip", 3, now=11)
     assert limiter.allow("b", "other", 3, now=11)
     assert limiter.allow("b", "ip", 3, now=70)
+
+
+def test_shared_signature_vector():
+    """The same vector is checked by the PHP plugins' tests (plugins/tests)."""
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).parents[2] / "plugins" / "tests" / "fixtures" / "signature-vector.json"
+    vector = json.loads(path.read_text())
+    body = vector["body"].encode()
+    assert security.sign_webhook(vector["secret"], body, vector["timestamp"]) == vector["header"]
+    assert security.verify_webhook(vector["secret"], body, vector["header"],
+                                   now=vector["timestamp"] + 5)

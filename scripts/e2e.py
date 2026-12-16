@@ -26,7 +26,6 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx
-
 from veypay import security
 from veypay.db import Database
 from veypay.pages import add_api_key
@@ -211,7 +210,7 @@ def main() -> int:
     db.init()
     key = add_api_key(db, "e2e", f"http://127.0.0.1:{receiver.port}/hook", True)
     receiver.secret = key["webhook_secret"]
-    gateway = subprocess.Popen(  # noqa: S603
+    gateway = subprocess.Popen(
         [sys.executable, "-m", "veypay", "serve", "--port", str(args.gateway_port)], env=env)
     api = httpx.Client(base_url=base, timeout=30, trust_env=False,
                        headers={"Authorization": f"Bearer {key['api_key']}"})
@@ -291,7 +290,7 @@ def main() -> int:
         log("invoice 4 expired")
 
         # 5. Shopify: order webhook -> invoice -> payment -> order marked as paid.
-        subprocess.run([sys.executable, "-m", "veypay", "set-rate", "GBP", "0.5"],  # noqa: S603
+        subprocess.run([sys.executable, "-m", "veypay", "set-rate", "GBP", "0.5"],
                        env=env, check=True, stdout=subprocess.DEVNULL)
         order = {"id": 900100200300, "name": "#E2E1", "confirmation_number": "E2ECONF99",
                  "currency": "GBP", "total_price": "1.00", "total_outstanding": "1.00",
@@ -319,18 +318,26 @@ def main() -> int:
         # 6. Reorganisation: the blocks holding a confirmed payment are removed.
         six = create(amount_vey="0.75", external_id="order-6")
         six_tx = chain.pay(six["address"], int(six["amount_atomic"]))
+        wait_for("invoice 6 seen", lambda: state(six["id"]) == "seen")
         chain.mine(args.confirmations)
         wait_for("invoice 6 confirmed", lambda: state(six["id"]) == "confirmed")
-        depth = api.get(f"/api/v1/invoices/{six['id']}").json()["confirmations"]
+        # Remove every block from the one holding the payment up to the tip.
+        tx_height = api.get(f"/api/v1/invoices/{six['id']}").json()["payments"][0]["height"]
+        depth = chain.height() - tx_height
         chain.http.post(f"{args.node}/pop_blocks", json={"nblocks": depth})
-        wait_for("invoice 6 back to seen after the reorg", lambda: state(six["id"]) == "seen")
+        # Depending on whether the node returns the transactions to its pool, the
+        # invoice drops to "seen" or straight to "pending"; either way it is no
+        # longer paid and the revert is announced.
+        wait_for("invoice 6 no longer confirmed after the reorg",
+                 lambda: state(six["id"]) in ("seen", "pending"))
         reverted = api.get(f"/api/v1/invoices/{six['id']}").json()
         assert not reverted["paid"] and reverted["confirmations"] == 0
         # ...and then the transaction is dropped from the pool altogether.
         chain.rpc(args.node, "flush_txpool", {"txids": [six_tx]})
         wait_for("invoice 6 back to pending", lambda: state(six["id"]) == "pending")
-        wait_for("reorg webhooks", lambda: receiver.types_for(six["id"]) == [
-            "invoice.seen", "invoice.confirmed", "invoice.seen", "invoice.pending"])
+        wait_for("reorg webhooks", lambda: receiver.types_for(six["id"])[:2]
+                 == ["invoice.seen", "invoice.confirmed"]
+                 and receiver.types_for(six["id"])[-1] == "invoice.pending")
         back = [e for e in receiver.events if e["data"]["id"] == six["id"]][2]
         assert back["previous_status"] == "confirmed"
         log(f"invoice 6: confirmed, then reverted by a {depth}-block reorg, then unpaid again")
