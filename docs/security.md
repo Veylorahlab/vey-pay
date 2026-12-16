@@ -20,4 +20,4 @@ Out of scope: a compromised customer wallet, a malicious node you connect to
 (run your own), and refunds (done manually from your normal wallet). Privacy
 note: the payment page and webhooks carry order data, so serve over https and
 keep the wallet RPC and database private. Report vulnerabilities privately to
-security@veylorah.co.uk.
+Veydev@proton.me.
