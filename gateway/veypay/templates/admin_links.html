@@ -1,0 +1,22 @@
+{% extends "admin_base.html" %}
+{% block title %}Payment links{% endblock %}
+{% block admin %}
+<h1>Payment links</h1>
+<p>A payment link is a page you can share anywhere. Each visitor who presses Pay gets their own invoice.</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<table>
+<tr><th>Title</th><th>Price</th><th>Link</th><th></th></tr>
+{% for l in links %}<tr><td>{{ l.title }}</td><td>{% if l.amount_vey %}{{ l.amount_vey }} VEY{% else %}{{ l.fiat_amount }} {{ l.fiat_currency }}{% endif %}</td><td><a href="{{ l.url }}">{{ l.url }}</a></td>
+<td>{% if l.active %}<form method="post" action="/admin/links/{{ l.id }}/disable"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Disable</button></form>{% else %}disabled{% endif %}</td></tr>
+{% else %}<tr><td colspan="4">No links yet.</td></tr>{% endfor %}
+</table>
+<h2>New link</h2>
+<form method="post" action="/admin/links">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label for="title">Title</label><input id="title" name="title" maxlength="120" required>
+<label for="amount">Amount</label><input id="amount" name="amount" inputmode="decimal" required>
+<label for="currency">Currency (VEY, or a currency you have set a rate for)</label><input id="currency" name="currency" value="VEY" maxlength="5" required>
+<label for="success_url">Page to return to after payment (optional)</label><input id="success_url" name="success_url" type="url">
+<button class="button" type="submit">Create link</button>
+</form>
+{% endblock %}

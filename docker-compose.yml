@@ -1,0 +1,18 @@
+# Gateway only. The view-only wallet RPC runs wherever your node is; point
+# VEYPAY_WALLET_RPC_URL at it (see docs/install.md). Put a TLS reverse proxy
+# (Caddy, nginx) in front of port 8080.
+services:
+  gateway:
+    build: ./gateway
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - veypay-data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  veypay-data:

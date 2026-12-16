@@ -1,0 +1,20 @@
+{% extends "admin_base.html" %}
+{% block title %}Rates{% endblock %}
+{% block admin %}
+<h1>Your exchange rates</h1>
+<p>VEY Pay has no price feed. You decide what 1 VEY is worth in your shop's currency, and prices are converted at that rate when an invoice is created. Shops that price directly in VEY need no rate.</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<table>
+<tr><th>Currency</th><th>1 VEY =</th><th></th></tr>
+{% for code, rate in rates.items() %}<tr><td>{{ code }}</td><td>{{ '{:f}'.format(rate) }} {{ code }}</td>
+<td><form method="post" action="/admin/rates"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="currency" value="{{ code }}"><input type="hidden" name="remove" value="1"><button type="submit">Remove</button></form></td></tr>
+{% else %}<tr><td colspan="3">No rates set.</td></tr>{% endfor %}
+</table>
+<h2>Set a rate</h2>
+<form method="post" action="/admin/rates">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label for="currency">Currency code (for example GBP)</label><input id="currency" name="currency" maxlength="5" required>
+<label for="rate">Value of 1 VEY in that currency</label><input id="rate" name="rate" inputmode="decimal" required>
+<button class="button" type="submit">Save</button>
+</form>
+{% endblock %}

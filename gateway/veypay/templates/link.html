@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ link.title }}{% endblock %}
+{% block body %}
+<p class="merchant">{{ merchant }}</p>
+<h1>{{ link.title }}</h1>
+<p>{% if link.amount_vey %}{{ link.amount_vey }} VEY{% else %}{{ link.fiat_amount }} {{ link.fiat_currency }}, payable in VEY at the seller's own rate{% endif %}</p>
+<form method="post" action="/l/{{ link.id }}">
+<button class="button" type="submit">Pay with VEY</button>
+</form>
+{% endblock %}

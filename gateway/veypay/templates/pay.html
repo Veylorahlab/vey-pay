@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Pay {{ inv.amount_vey }} VEY{% endblock %}
+{% block head %}
+<noscript><meta http-equiv="refresh" content="20"></noscript>
+<script src="/static/pay.js" defer></script>
+{% endblock %}
+{% block body %}
+<div id="invoice" data-id="{{ inv.id }}" data-status="{{ inv.status }}"
+     data-confirmations="{{ inv.confirmations }}" data-received="{{ inv.received_atomic }}"
+     data-expires="{{ inv.expires_at }}" data-success="{{ inv.success_url }}">
+<p class="merchant">{{ merchant }}</p>
+{% if inv.description %}<p class="description">{{ inv.description }}</p>{% endif %}
+
+{% if inv.paid %}
+  <h1 class="ok">Payment complete</h1>
+  <p>{{ inv.received_vey }} VEY received and confirmed. Thank you.</p>
+  {% if inv.status == 'overpaid' %}<p class="note">More than the invoice amount was received. Contact the seller about the difference.</p>{% endif %}
+  {% if inv.success_url %}<p><a class="button" href="{{ inv.success_url }}">Return to the shop</a></p>{% endif %}
+{% elif inv.status == 'seen' %}
+  <h1>Payment detected</h1>
+  <p>Waiting for confirmations: <strong>{{ inv.confirmations }} of {{ inv.confirmations_required }}</strong>.</p>
+  <p class="note">A block takes about two minutes. You can leave this page open or close it; the seller is told automatically.</p>
+  {% if inv.success_url %}<p><a class="button secondary" href="{{ inv.success_url }}">Return to the shop</a></p>{% endif %}
+{% elif inv.status == 'expired' %}
+  <h1>Invoice expired</h1>
+  <p>No payment was received in time. Do not send funds to this invoice; go back to the seller and start again.</p>
+  {% if inv.cancel_url %}<p><a class="button secondary" href="{{ inv.cancel_url }}">Back to the shop</a></p>{% endif %}
+{% else %}
+  {% set expired = now >= inv.expires_at %}
+  {% if inv.status == 'underpaid' %}
+    <h1>Part paid</h1>
+    <p>{{ inv.received_vey }} VEY received so far.
+    {% if expired %}The invoice has expired with an amount outstanding. Contact the seller.
+    {% else %}Send the remaining <strong>{{ inv.due_vey }} VEY</strong> to the same address.{% endif %}</p>
+  {% else %}
+    <h1>Send {{ inv.due_vey }} VEY</h1>
+    {% if inv.fiat_amount %}<p class="note">For {{ inv.fiat_amount }} {{ inv.fiat_currency }}, at the seller's own rate.</p>{% endif %}
+  {% endif %}
+  {% if not expired %}
+  <div class="qr">{{ qr }}</div>
+  <p><a class="button" href="{{ inv.uri }}">Open in wallet</a></p>
+  <label>Amount (VEY)</label>
+  <div class="copy"><code id="amount">{{ inv.due_vey }}</code><button type="button" data-copy="amount">Copy</button></div>
+  <label>Address</label>
+  <div class="copy"><code id="address">{{ inv.address }}</code><button type="button" data-copy="address">Copy</button></div>
+  <p class="note">Send the exact amount in one payment. Needs {{ inv.confirmations_required }} confirmations.
+  Expires in <span id="countdown">a while</span>.</p>
+  {% if inv.cancel_url %}<p><a href="{{ inv.cancel_url }}">Cancel and return to the shop</a></p>{% endif %}
+  {% endif %}
+{% endif %}
+</div>
+{% endblock %}

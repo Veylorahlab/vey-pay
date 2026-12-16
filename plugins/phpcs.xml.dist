@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<ruleset name="VEY Pay plugins">
+	<description>WordPress coding standards for the VEY Pay plugins.</description>
+	<file>shared</file>
+	<file>woocommerce</file>
+	<file>learnpress</file>
+	<!-- The plugins ship byte-identical copies of shared/class-vey-pay-client.php (checked in CI). -->
+	<exclude-pattern>*/vey-pay-for-*/includes/class-vey-pay-client.php</exclude-pattern>
+	<exclude-pattern>*/tests/*</exclude-pattern>
+	<arg name="extensions" value="php"/>
+	<arg value="sp"/>
+	<config name="testVersion" value="7.4-"/>
+	<config name="minimum_wp_version" value="6.4"/>
+	<rule ref="WordPress"/>
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="vey-pay"/>
+			</property>
+		</properties>
+	</rule>
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="vey_pay"/>
+				<element value="VEY_Pay"/>
+				<element value="WC_Gateway_VEY_Pay"/>
+				<element value="LP_Gateway_VEY_Pay"/>
+			</property>
+		</properties>
+	</rule>
+</ruleset>
