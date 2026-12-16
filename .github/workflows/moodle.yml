@@ -2,7 +2,7 @@ name: Moodle plugin
 # Same checks as plugins/moodle/paygw_veypay/.github/workflows/moodle-ci.yml, run from this monorepo.
 on:
   push:
-    branches: [main, "dev/**"]
+    branches: [main, "dev/**", "feat/**"]
     paths: ["plugins/moodle/**", ".github/workflows/moodle.yml"]
   pull_request:
     paths: ["plugins/moodle/**", ".github/workflows/moodle.yml"]

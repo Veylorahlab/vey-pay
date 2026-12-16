@@ -10,6 +10,7 @@ src="$root/plugins/moodle/paygw_veypay"
 release="$(sed -n "s/.*\$plugin->release = '\(.*\)';.*/\1/p" "$src/version.php")"
 [ -n "$release" ] || { echo "cannot read release from version.php" >&2; exit 1; }
 mkdir -p "$out"
+out="$(cd "$out" && pwd)"
 case "$mode" in
   zip)
     tmp="$(mktemp -d)"
@@ -17,7 +18,7 @@ case "$mode" in
     mkdir "$tmp/veypay"
     # Moodle expects the plugin folder name (veypay) at the top of the ZIP, without repository files.
     tar -C "$src" --exclude='.github' --exclude='tests/fixtures/.gitkeep' -cf - . | tar -C "$tmp/veypay" -xf -
-    (cd "$tmp" && zip -qr "$OLDPWD/$out/paygw_veypay-$release.zip" veypay)
+    (cd "$tmp" && zip -qr "$out/paygw_veypay-$release.zip" veypay)
     echo "$out/paygw_veypay-$release.zip"
     ;;
   repo)
