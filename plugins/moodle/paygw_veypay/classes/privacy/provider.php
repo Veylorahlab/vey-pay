@@ -28,8 +28,6 @@ use core_payment\privacy\paygw_provider;
 use core_privacy\local\metadata\collection;
 use core_privacy\local\request\writer;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Privacy API implementation for paygw_veypay.
  *

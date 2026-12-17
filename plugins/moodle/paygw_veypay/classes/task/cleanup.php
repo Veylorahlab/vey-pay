@@ -24,8 +24,6 @@
 
 namespace paygw_veypay\task;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Removes webhook event ids that can no longer be replayed and payment attempts that were never paid.
  *

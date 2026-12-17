@@ -26,8 +26,6 @@
 
 namespace paygw_veypay;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Talks to the VEY Pay REST API and verifies its webhooks.
  *
@@ -211,8 +209,13 @@ class client {
      * @param int $tolerance Allowed clock difference in seconds.
      * @return bool
      */
-    public static function verify_signature(string $payload, string $header, string $secret, ?int $now = null,
-            int $tolerance = self::SIGNATURE_TOLERANCE): bool {
+    public static function verify_signature(
+        string $payload,
+        string $header,
+        string $secret,
+        ?int $now = null,
+        int $tolerance = self::SIGNATURE_TOLERANCE
+    ): bool {
         if ($secret === '') {
             return false;
         }

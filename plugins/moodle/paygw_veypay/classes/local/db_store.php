@@ -24,8 +24,6 @@
 
 namespace paygw_veypay\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Stores payment records and webhook event ids in the database.
  *
@@ -41,7 +39,10 @@ class db_store implements store {
     const EVENTS = 'paygw_veypay_event';
 
     /**
-     * {@inheritdoc}
+     * Find the payment record for a gateway invoice.
+     *
+     * @param string $invoiceid Invoice id on the gateway.
+     * @return \stdClass|null
      */
     public function find_by_invoice(string $invoiceid): ?\stdClass {
         global $DB;
@@ -50,7 +51,10 @@ class db_store implements store {
     }
 
     /**
-     * {@inheritdoc}
+     * Gateway settings of the payment account a record belongs to.
+     *
+     * @param \stdClass $record Payment record.
+     * @return array|null Keys gatewayurl, apikey, webhooksecret, ... or null when not available.
      */
     public function get_config(\stdClass $record): ?array {
         $account = new \core_payment\account((int) $record->accountid);
@@ -60,7 +64,10 @@ class db_store implements store {
     }
 
     /**
-     * {@inheritdoc}
+     * Remember a webhook event id.
+     *
+     * @param string $eventid Event id.
+     * @return bool True the first time an id is seen, false for a replay.
      */
     public function remember_event(string $eventid): bool {
         global $DB;
@@ -78,7 +85,9 @@ class db_store implements store {
     }
 
     /**
-     * {@inheritdoc}
+     * Forget an event id so that a retry is accepted.
+     *
+     * @param string $eventid Event id.
      */
     public function forget_event(string $eventid): void {
         global $DB;
@@ -86,7 +95,10 @@ class db_store implements store {
     }
 
     /**
-     * {@inheritdoc}
+     * Store the invoice status.
+     *
+     * @param \stdClass $record Payment record, updated in place.
+     * @param string $status Invoice status.
      */
     public function update_status(\stdClass $record, string $status): void {
         global $DB;
@@ -103,7 +115,11 @@ class db_store implements store {
     }
 
     /**
-     * {@inheritdoc}
+     * Run the delivery at most once for a record, under a lock and a transaction.
+     *
+     * @param \stdClass $record Payment record, updated in place.
+     * @param callable $work Returns the Moodle payment id.
+     * @return bool True when $work ran and succeeded, false when it was already delivered.
      */
     public function deliver_once(\stdClass $record, callable $work): bool {
         global $DB;
@@ -128,7 +144,10 @@ class db_store implements store {
                 ]);
                 $transaction->allow_commit();
             } catch (\Throwable $e) {
-                $transaction->rollback($e);
+                if (!$transaction->is_disposed()) {
+                    $transaction->rollback($e);
+                }
+                throw $e;
             }
             $record->paymentid = $paymentid;
             return true;

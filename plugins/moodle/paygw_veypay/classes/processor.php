@@ -26,8 +26,6 @@ namespace paygw_veypay;
 
 use paygw_veypay\local\store;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * The payment logic, free of Moodle database and payment calls so it can be unit tested.
  *
@@ -70,8 +68,10 @@ class processor {
      */
     public function handle_webhook(string $payload, string $header): array {
         $event = json_decode($payload, true);
-        if (!is_array($event) || empty($event['id']) || !is_string($event['id'])
-                || empty($event['data']['id']) || !is_string($event['data']['id'])) {
+        if (
+            !is_array($event) || empty($event['id']) || !is_string($event['id'])
+            || empty($event['data']['id']) || !is_string($event['data']['id'])
+        ) {
             return [400, ['error' => 'bad payload']];
         }
         $record = $this->store->find_by_invoice($event['data']['id']);

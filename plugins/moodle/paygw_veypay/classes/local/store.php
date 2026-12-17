@@ -24,8 +24,6 @@
 
 namespace paygw_veypay\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * What the processor needs from storage. Implemented on the database by {@see db_store}.
  *

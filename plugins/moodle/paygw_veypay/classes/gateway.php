@@ -24,8 +24,6 @@
 
 namespace paygw_veypay;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * The gateway class for the VEY Pay payment gateway.
  *
@@ -90,8 +88,12 @@ class gateway extends \core_payment\gateway {
      * @param array $files
      * @param array $errors Form errors (passed by reference).
      */
-    public static function validate_gateway_form(\core_payment\form\account_gateway $form,
-            \stdClass $data, array $files, array &$errors): void {
+    public static function validate_gateway_form(
+        \core_payment\form\account_gateway $form,
+        \stdClass $data,
+        array $files,
+        array &$errors
+    ): void {
         if ($data->enabled && (empty($data->gatewayurl) || empty($data->apikey) || empty($data->webhooksecret))) {
             $errors['enabled'] = get_string('gatewaycannotbeenabled', 'paygw_veypay');
         }

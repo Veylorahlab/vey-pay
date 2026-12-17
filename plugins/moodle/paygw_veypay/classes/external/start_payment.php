@@ -92,8 +92,12 @@ class start_payment extends external_api {
             throw new \require_login_exception('Guests cannot pay');
         }
 
-        $config = helper::get_gateway_configuration($params['component'], $params['paymentarea'], $params['itemid'],
-            service::GATEWAY);
+        $config = helper::get_gateway_configuration(
+            $params['component'],
+            $params['paymentarea'],
+            $params['itemid'],
+            service::GATEWAY
+        );
         $payable = helper::get_payable($params['component'], $params['paymentarea'], $params['itemid']);
         $currency = $payable->get_currency();
         $surcharge = helper::get_gateway_surcharge('veypay');
@@ -120,21 +124,29 @@ class start_payment extends external_api {
 
         // Reuse a payable invoice when the learner clicks again.
         $accountid = (int) $payable->get_account_id();
-        $existing = $DB->get_records_select('paygw_veypay',
+        $existing = $DB->get_records_select(
+            'paygw_veypay',
             'userid = :userid AND component = :component AND paymentarea = :area AND itemid = :itemid
                 AND accountid = :accountid AND paymentid IS NULL AND invoiceid <> :empty',
             [
                 'userid' => $USER->id, 'component' => $params['component'], 'area' => $params['paymentarea'],
                 'itemid' => $params['itemid'], 'accountid' => $accountid, 'empty' => '',
-            ], 'id DESC', '*', 0, 1);
+            ],
+            'id DESC',
+            '*',
+            0,
+            1
+        );
         foreach ($existing as $record) {
             try {
                 $invoice = $client->get_invoice($record->invoiceid);
             } catch (\moodle_exception $e) {
                 continue;
             }
-            if (isset($amount['fiat_amount']) && client::is_reusable($invoice, $fiat, $currency)
-                    && hash_equals((string) $record->amountatomic, (string) ($invoice['amount_atomic'] ?? ''))) {
+            if (
+                isset($amount['fiat_amount']) && client::is_reusable($invoice, $fiat, $currency)
+                && hash_equals((string) $record->amountatomic, (string) ($invoice['amount_atomic'] ?? ''))
+            ) {
                 return ['url' => $client->payment_url($record->invoiceid), 'recordid' => (int) $record->id];
             }
         }

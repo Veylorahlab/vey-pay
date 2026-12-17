@@ -27,8 +27,6 @@ namespace paygw_veypay;
 use core_payment\helper;
 use paygw_veypay\local\db_store;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Builds the processor and clients that use Moodle's database, payment API and curl wrapper.
  *
