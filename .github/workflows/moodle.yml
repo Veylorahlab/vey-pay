@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   test:
+    name: test (${{ matrix.php }}, ${{ matrix.moodle-branch }}, ${{ matrix.database }})
     runs-on: ubuntu-22.04
 
     services:
