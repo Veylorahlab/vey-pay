@@ -79,6 +79,8 @@ final class db_store_test extends \advanced_testcase {
     public function test_failed_delivery_can_be_retried(): void {
         global $DB;
         $this->resetAfterTest();
+        // The delivery rolls its transaction back, so the test must not run inside the reset transaction.
+        $this->preventResetByRollback();
         $store = new db_store();
         $record = $this->make_record();
         try {
