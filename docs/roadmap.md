@@ -1,7 +1,8 @@
 # Roadmap
 
-v1 (this branch): gateway, WooCommerce, LearnPress, payment links, Shopify
-connector, docs.
+v1: gateway, WooCommerce, LearnPress, payment links, Shopify connector, docs.
+Moodle payment gateway added (`paygw_veypay`, see docs/moodle.md); publishing
+it in the Moodle plugins directory follows docs/moodle-release.md.
 
 Next, roughly in order, no dates promised:
 - Automated browser tests for the payment page and plugin checkout flows.

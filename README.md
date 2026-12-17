@@ -16,6 +16,7 @@ What is in the box:
   page with QR code, payment links, admin, optional Shopify connector.
 - `plugins/woocommerce` WooCommerce gateway (classic and block checkout, HPOS).
 - `plugins/learnpress` native LearnPress payment gateway.
+- `plugins/moodle` Moodle payment gateway (`paygw_veypay`), for Enrolment on payment and other payable items.
 - `integrations/shopify` Thank-you page extension for the Shopify connector.
 - `docs/` install guides, API reference, URI format, security, roadmap.
 
@@ -66,7 +67,7 @@ docker compose exec gateway veypay create-key "my shop" --webhook-url https://sh
 ```
 
 Then follow the guide for your shop: [WooCommerce](docs/woocommerce.md),
-[LearnPress](docs/learnpress.md), [Shopify](docs/shopify.md), or call the
+[LearnPress](docs/learnpress.md), [Moodle](docs/moodle.md), [Shopify](docs/shopify.md), or call the
 [API](docs/api.md) directly. Payment links need no code: see
 [docs/payment-links.md](docs/payment-links.md).
 

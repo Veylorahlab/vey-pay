@@ -1,0 +1,6 @@
+{
+  "secret": "whsec_fixture_secret_for_tests_only",
+  "timestamp": 1797430000,
+  "body": "{\"id\":\"evt_fixture\",\"type\":\"invoice.confirmed\",\"created\":1797430000,\"data\":{\"id\":\"inv_fixture\",\"external_id\":\"42\"}}",
+  "header": "t=1797430000,v1=6d97c413a3bfec2aad2fc97c7bcc7a95d1cbac5765641843ec4c3f1a4b5ce157"
+}

@@ -17,6 +17,10 @@ require $root . '/woocommerce/vey-pay-for-woocommerce/includes/class-vey-pay-wc-
 require $root . '/woocommerce/vey-pay-for-woocommerce/includes/class-wc-gateway-vey-pay.php';
 require $root . '/learnpress/vey-pay-for-learnpress/includes/class-vey-pay-lp-webhook.php';
 require $root . '/learnpress/vey-pay-for-learnpress/includes/class-lp-gateway-vey-pay.php';
+$moodle = $root . '/moodle/paygw_veypay/classes';
+require $moodle . '/client.php';
+require $moodle . '/local/store.php';
+require $moodle . '/processor.php';
 
 $tests  = array();
 $failed = 0;
@@ -441,12 +445,290 @@ $tests['learnpress: status mapping'] = function () {
 	check( null === $order->paid_with );
 };
 
+// --- Moodle (paygw_veypay) ---------------------------------------------------------
+
+use paygw_veypay\client as MoodleClient;
+use paygw_veypay\local\store as MoodleStore;
+use paygw_veypay\processor as MoodleProcessor;
+
+/** In-memory storage that behaves like the database store, including the once-only rule. */
+class Fake_Store implements MoodleStore {
+	public $records = array();
+	public $events  = array();
+	public $config  = array( 'gatewayurl' => 'https://pay.example.test', 'apikey' => 'vp_test_key', 'webhooksecret' => SECRET );
+	public $work_runs = 0;
+
+	public function find_by_invoice( string $invoiceid ): ?stdClass {
+		foreach ( $this->records as $record ) {
+			if ( $record->invoiceid === $invoiceid ) {
+				return $record;
+			}
+		}
+		return null;
+	}
+	public function get_config( stdClass $record ): ?array {
+		return $this->config;
+	}
+	public function remember_event( string $eventid ): bool {
+		if ( isset( $this->events[ $eventid ] ) ) {
+			return false;
+		}
+		$this->events[ $eventid ] = true;
+		return true;
+	}
+	public function forget_event( string $eventid ): void {
+		unset( $this->events[ $eventid ] );
+	}
+	public function update_status( stdClass $record, string $status ): void {
+		$record->status = $status;
+	}
+	public function deliver_once( stdClass $record, callable $work ): bool {
+		if ( ! empty( $record->paymentid ) ) {
+			return false;
+		}
+		++$this->work_runs;
+		$record->paymentid = $work();
+		return true;
+	}
+}
+
+function moodle_setup( $deliver = null ) {
+	$store                = new Fake_Store();
+	$store->records[1]    = (object) array(
+		'id'           => 1,
+		'invoiceid'    => 'inv_1',
+		'amountatomic' => '40000000000000',
+		'status'       => 'pending',
+		'paymentid'    => null,
+	);
+	$GLOBALS['vey_test']['delivered'] = array();
+	$deliver                          = $deliver ?: static function ( $record ) {
+		$GLOBALS['vey_test']['delivered'][] = $record->id;
+		return 500 + count( $GLOBALS['vey_test']['delivered'] );
+	};
+	$processor = new MoodleProcessor(
+		$store,
+		static function ( array $config ) {
+			return new MoodleClient(
+				$config['gatewayurl'],
+				$config['apikey'],
+				static function ( $method, $url, $headers, $body ) {
+					$GLOBALS['vey_test']['requests'][] = array( 'method' => $method, 'url' => $url, 'headers' => $headers );
+					$result = call_user_func( $GLOBALS['vey_test']['http'], $url, array() );
+					return array( $result['code'], $result['body'] );
+				}
+			);
+		},
+		$deliver
+	);
+	return array( $processor, $store );
+}
+
+function moodle_post( MoodleProcessor $processor, array $event, $secret = SECRET, $timestamp = null ) {
+	$body      = json_encode( $event );
+	$timestamp = null === $timestamp ? time() : $timestamp;
+	$header    = 't=' . $timestamp . ',v1=' . hash_hmac( 'sha256', $timestamp . '.' . $body, $secret );
+	return $processor->handle_webhook( $body, $header );
+}
+
+$tests['moodle: signature vector from the gateway verifies, same as the WordPress client'] = function () {
+	$vector = json_decode( file_get_contents( __DIR__ . '/fixtures/signature-vector.json' ), true );
+	check( MoodleClient::verify_signature( $vector['body'], $vector['header'], $vector['secret'], $vector['timestamp'] + 5 ) );
+	check( ! MoodleClient::verify_signature( $vector['body'] . ' ', $vector['header'], $vector['secret'], $vector['timestamp'] + 5 ) );
+	check( ! MoodleClient::verify_signature( $vector['body'], $vector['header'], 'whsec_other', $vector['timestamp'] + 5 ) );
+	check( ! MoodleClient::verify_signature( $vector['body'], $vector['header'], $vector['secret'], $vector['timestamp'] + 301 ) );
+	check( ! MoodleClient::verify_signature( $vector['body'], $vector['header'], $vector['secret'], $vector['timestamp'] - 301 ) );
+	check( ! MoodleClient::verify_signature( $vector['body'], $vector['header'], '', $vector['timestamp'] ) );
+	foreach ( array( '', 'garbage', 't=abc,v1=00', 'v1=00', 't=1797430000' ) as $header ) {
+		check( ! MoodleClient::verify_signature( $vector['body'], $header, $vector['secret'], $vector['timestamp'] ), $header );
+	}
+};
+
+$tests['moodle: helpers agree with the shared client'] = function () {
+	foreach ( array( array( '20.00', '20' ), array( '9.99', '10' ), array( '0.1000000000001', '0.1' ), array( '020.50', '20.5' ) ) as $pair ) {
+		same( VEY_Pay_Client::compare_decimals( $pair[0], $pair[1] ), MoodleClient::compare_decimals( $pair[0], $pair[1] ) );
+	}
+	foreach ( array( 'confirmed', 'overpaid', 'seen', 'pending', 'expired', 'underpaid' ) as $status ) {
+		same( VEY_Pay_Client::is_paid_status( $status ), MoodleClient::is_paid_status( $status ) );
+	}
+	check( MoodleClient::is_reusable( invoice( array( 'status' => 'pending' ) ), '20.00', 'GBP' ) );
+	check( ! MoodleClient::is_reusable( invoice( array( 'status' => 'pending' ) ), '25.00', 'GBP' ) );
+	check( ! MoodleClient::is_reusable( invoice( array( 'status' => 'confirmed' ) ), '20.00', 'GBP' ) );
+};
+
+$tests['moodle: fixed rate conversion rounds up and refuses bad input'] = function () {
+	same( '50.000000', MoodleClient::vey_from_fixed_rate( '12.50', '0.25' ) );
+	same( '3.333334', MoodleClient::vey_from_fixed_rate( '1.00', '0.3' ) );
+	same( '0.000001', MoodleClient::vey_from_fixed_rate( '0.01', '999999' ) );
+	same( null, MoodleClient::vey_from_fixed_rate( '0.00', '1' ) );
+	same( null, MoodleClient::vey_from_fixed_rate( '1.00', '0' ) );
+	same( null, MoodleClient::vey_from_fixed_rate( '1.00', 'abc' ) );
+	same( null, MoodleClient::vey_from_fixed_rate( '1.001', '1' ) );
+	same( null, MoodleClient::vey_from_fixed_rate( '5000000.00', '1' ) );
+};
+
+$tests['moodle: gateway address must be https, or http on this machine'] = function () {
+	check( MoodleClient::is_valid_gateway_url( 'https://pay.example.com' ) );
+	check( MoodleClient::is_valid_gateway_url( 'http://localhost:8080' ) );
+	check( ! MoodleClient::is_valid_gateway_url( 'http://pay.example.com' ) );
+	check( ! MoodleClient::is_valid_gateway_url( 'https://user:pass@pay.example.com' ) );
+	check( ! MoodleClient::is_valid_gateway_url( 'javascript:alert(1)' ) );
+	check( ! MoodleClient::is_valid_gateway_url( '' ) );
+};
+
+$tests['moodle: client sends the key and builds the payment url from the configured address'] = function () {
+	reset_state();
+	gateway_returns( invoice(), 201 );
+	$sent   = array();
+	$client = new MoodleClient(
+		'https://pay.example.test/',
+		'vp_test_key',
+		static function ( $method, $url, $headers, $body ) use ( &$sent ) {
+			$sent = compact( 'method', 'url', 'headers', 'body' );
+			return array( 201, json_encode( invoice() ) );
+		}
+	);
+	$client->create_invoice( array( 'amount_vey' => '1' ), 'idem-1' );
+	same( 'POST', $sent['method'] );
+	same( 'https://pay.example.test/api/v1/invoices', $sent['url'] );
+	check( in_array( 'Authorization: Bearer vp_test_key', $sent['headers'], true ) );
+	check( in_array( 'Idempotency-Key: idem-1', $sent['headers'], true ) );
+	same( 'https://pay.example.test/pay/a%2Fb', $client->payment_url( 'a/b' ) );
+	$failing = new MoodleClient( 'https://pay.example.test', 'k', static function () {
+		return array( 422, json_encode( array( 'error' => array( 'message' => 'no exchange rate is set for GBP' ) ) ) );
+	} );
+	try {
+		$failing->get_invoice( 'x' );
+		check( false, 'should throw' );
+	} catch ( moodle_exception $e ) {
+		check( false !== strpos( $e->a, 'no exchange rate' ) );
+	}
+};
+
+$tests['moodle webhook: a confirmed invoice delivers the order'] = function () {
+	reset_state();
+	list( $processor, $store ) = moodle_setup();
+	gateway_returns( invoice( array( 'external_id' => '1' ) ) );
+	list( $status, $body ) = moodle_post( $processor, event( invoice( array( 'external_id' => '1' ) ) ) );
+	same( 200, $status );
+	same( array( 1 ), $GLOBALS['vey_test']['delivered'] );
+	same( 501, $store->records[1]->paymentid );
+	same( 'confirmed', $store->records[1]->status );
+};
+
+$tests['moodle webhook: bad signature, old timestamp or no header deliver nothing'] = function () {
+	reset_state();
+	list( $processor, $store ) = moodle_setup();
+	gateway_returns( invoice( array( 'external_id' => '1' ) ) );
+	$event = event( invoice( array( 'external_id' => '1' ) ) );
+	same( 401, moodle_post( $processor, $event, 'whsec_wrong' )[0] );
+	same( 401, moodle_post( $processor, $event, SECRET, time() - 3600 )[0] );
+	same( 401, $processor->handle_webhook( json_encode( $event ), '' )[0] );
+	same( 400, $processor->handle_webhook( 'not json', 't=1,v1=00' )[0] );
+	same( array(), $GLOBALS['vey_test']['delivered'] );
+	same( 0, count( $GLOBALS['vey_test']['requests'] ) );
+	same( array(), $store->events );
+};
+
+$tests['moodle webhook: a replayed event is ignored'] = function () {
+	reset_state();
+	list( $processor ) = moodle_setup();
+	gateway_returns( invoice( array( 'external_id' => '1' ) ) );
+	$body    = json_encode( event( invoice( array( 'external_id' => '1' ) ) ) );
+	$t       = time();
+	$header  = 't=' . $t . ',v1=' . hash_hmac( 'sha256', $t . '.' . $body, SECRET );
+	same( 200, $processor->handle_webhook( $body, $header )[0] );
+	same( array( 'duplicate' => true ), $processor->handle_webhook( $body, $header )[1] );
+	same( 1, count( $GLOBALS['vey_test']['delivered'] ) );
+};
+
+$tests['moodle webhook: delivery happens exactly once for new events of a paid invoice'] = function () {
+	reset_state();
+	list( $processor, $store ) = moodle_setup();
+	gateway_returns( invoice( array( 'external_id' => '1' ) ) );
+	moodle_post( $processor, event( invoice( array( 'external_id' => '1' ) ), 'evt_a' ) );
+	moodle_post( $processor, event( invoice( array( 'external_id' => '1', 'status' => 'overpaid' ) ), 'evt_b' ) );
+	$processor->sync( $store->records[1] );
+	same( 1, $store->work_runs );
+	same( 1, count( $GLOBALS['vey_test']['delivered'] ) );
+};
+
+$tests['moodle webhook: the event body is not trusted for the outcome'] = function () {
+	reset_state();
+	list( $processor, $store ) = moodle_setup();
+	gateway_returns( invoice( array( 'external_id' => '1', 'status' => 'seen' ) ) );
+	moodle_post( $processor, event( invoice( array( 'external_id' => '1' ) ) ) );
+	same( array(), $GLOBALS['vey_test']['delivered'] );
+	same( 'seen', $store->records[1]->status );
+};
+
+$tests['moodle webhook: gateway unreachable asks for a retry, and the retry delivers'] = function () {
+	reset_state();
+	list( $processor, $store ) = moodle_setup();
+	$body   = json_encode( event( invoice( array( 'external_id' => '1' ) ) ) );
+	$t      = time();
+	$header = 't=' . $t . ',v1=' . hash_hmac( 'sha256', $t . '.' . $body, SECRET );
+	same( 503, $processor->handle_webhook( $body, $header )[0] );
+	same( array(), $store->events );
+	gateway_returns( invoice( array( 'external_id' => '1' ) ) );
+	same( 200, $processor->handle_webhook( $body, $header )[0] );
+	same( 1, count( $GLOBALS['vey_test']['delivered'] ) );
+};
+
+$tests['moodle webhook: a failed delivery is retried and does not mark the order delivered'] = function () {
+	reset_state();
+	$attempts = 0;
+	list( $processor, $store ) = moodle_setup( static function ( $record ) use ( &$attempts ) {
+		++$attempts;
+		if ( 1 === $attempts ) {
+			throw new moodle_exception( 'deliveryfailed' );
+		}
+		return 77;
+	} );
+	gateway_returns( invoice( array( 'external_id' => '1' ) ) );
+	$body   = json_encode( event( invoice( array( 'external_id' => '1' ) ) ) );
+	$t      = time();
+	$header = 't=' . $t . ',v1=' . hash_hmac( 'sha256', $t . '.' . $body, SECRET );
+	same( 503, $processor->handle_webhook( $body, $header )[0] );
+	check( empty( $store->records[1]->paymentid ) );
+	same( 200, $processor->handle_webhook( $body, $header )[0] );
+	same( 77, $store->records[1]->paymentid );
+	same( 2, $attempts );
+};
+
+$tests['moodle webhook: unknown invoice, other order or amount mismatch deliver nothing'] = function () {
+	reset_state();
+	list( $processor, $store ) = moodle_setup();
+	gateway_returns( invoice( array( 'external_id' => '1' ) ) );
+	same( array( 'ignored' => 'no matching order' ), moodle_post( $processor, event( invoice( array( 'id' => 'inv_other', 'external_id' => '1' ) ) ) )[1] );
+	same( array( 'ignored' => 'no matching order' ), moodle_post( $processor, event( invoice( array( 'external_id' => '999' ) ), 'evt_2' ) )[1] );
+	gateway_returns( invoice( array( 'external_id' => '1', 'amount_atomic' => '1' ) ) );
+	moodle_post( $processor, event( invoice( array( 'external_id' => '1' ) ), 'evt_3' ) );
+	same( 'mismatch', $store->records[1]->status );
+	same( array(), $GLOBALS['vey_test']['delivered'] );
+};
+
+$tests['moodle: status updates for unpaid invoices'] = function () {
+	reset_state();
+	list( $processor, $store ) = moodle_setup();
+	foreach ( array( 'seen', 'underpaid', 'expired' ) as $status ) {
+		gateway_returns( invoice( array( 'external_id' => '1', 'status' => $status ) ) );
+		same( $status, $processor->sync( $store->records[1] ) );
+		same( $status, $store->records[1]->status );
+	}
+	same( array(), $GLOBALS['vey_test']['delivered'] );
+};
+
 // --- The plugins carry identical copies of the shared client ----------------------
 
 $tests['plugin copies of the shared client are identical'] = function () use ( $root ) {
 	$source = file_get_contents( $root . '/shared/class-vey-pay-client.php' );
 	same( $source, file_get_contents( $root . '/woocommerce/vey-pay-for-woocommerce/includes/class-vey-pay-client.php' ) );
 	same( $source, file_get_contents( $root . '/learnpress/vey-pay-for-learnpress/includes/class-vey-pay-client.php' ) );
+};
+
+$tests['moodle plugin ships the same signature test vector'] = function () use ( $root ) {
+	same( file_get_contents( __DIR__ . '/fixtures/signature-vector.json' ), file_get_contents( $root . '/moodle/paygw_veypay/tests/fixtures/signature-vector.json' ) );
 };
 
 foreach ( $tests as $name => $test ) {

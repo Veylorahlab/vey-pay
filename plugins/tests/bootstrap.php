@@ -9,6 +9,7 @@
 // phpcs:ignoreFile -- test scaffolding, not shipped with the plugins.
 
 define( 'ABSPATH', __DIR__ . '/' );
+define( 'MOODLE_INTERNAL', true );
 const LP_ORDER_CPT        = 'lp_order';
 const LP_ORDER_COMPLETED  = 'completed';
 const LP_ORDER_PENDING    = 'pending';
@@ -308,4 +309,16 @@ function learn_press_get_currency() {
 }
 function learn_press_get_page_link() {
 	return 'https://shop.example.test/lp-checkout/';
+}
+
+// --- Moodle ------------------------------------------------------------------
+
+class moodle_exception extends Exception {
+	public $errorcode;
+	public $a;
+	public function __construct( $errorcode, $module = '', $link = '', $a = null ) {
+		parent::__construct( $errorcode . ( null !== $a ? ': ' . $a : '' ) );
+		$this->errorcode = $errorcode;
+		$this->a         = $a;
+	}
 }
